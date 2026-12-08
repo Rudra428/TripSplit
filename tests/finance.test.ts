@@ -4,6 +4,7 @@ import { toMinorUnits, formatMoney } from '../src/shared/currency.js';
 import {
   computeEqualSplits,
   computeMemberBalances,
+  computeShareSplits,
   computeTripAnalytics,
   getEligibleMemberIds,
   isMemberEligibleForExpense,
@@ -61,6 +62,7 @@ test('Edge Case 3 & 4: Partial split, payer-in-split, payer-only, and payer-excl
   const exp1: Expense = {
     id: 'e1',
     tripId: 't1',
+    stopId: null,
     title: 'Dinner',
     amountMinor: 30000,
     category: 'food',
@@ -160,6 +162,7 @@ test('Edge Case 6: Circular debts (3-way & 4-way) and complex graph simplificati
   const makeExactExp = (id: string, payer: string, target: string, amount: number): Expense => ({
     id,
     tripId: 't1',
+    stopId: null,
     title: `${payer}->${target}`,
     amountMinor: amount,
     category: 'food',
@@ -219,4 +222,68 @@ test('Debt simplifier enforces exact-pair matching & zero-sum invariant', () => 
   );
   assert.equal(transfers.length, 2);
   assert.equal(transfers.reduce((s, t) => s + t.amountMinor, 0), 800);
+});
+
+test('Shares / Percentage split rounding & Stop-wise spend aggregation', () => {
+  // 2:1:1 shares on ₹100.01 (10001 paise) => 5001, 2500, 2500 (exact sum 10001)
+  const shareSplits = computeShareSplits(10001, [
+    { memberId: 'a', weight: 2 },
+    { memberId: 'b', weight: 1 },
+    { memberId: 'c', weight: 1 },
+  ]);
+  assert.equal(shareSplits.reduce((s, x) => s + x.amountMinor, 0), 10001);
+  assert.equal(shareSplits.find((s) => s.memberId === 'a')?.amountMinor, 5001);
+  assert.equal(shareSplits.find((s) => s.memberId === 'b')?.amountMinor, 2500);
+
+  // Percentage weights 60% / 40% on ₹999 (99900 paise)
+  const pctSplits = computeShareSplits(99900, [
+    { memberId: 'a', weight: 60 },
+    { memberId: 'b', weight: 40 },
+  ]);
+  assert.equal(pctSplits.reduce((s, x) => s + x.amountMinor, 0), 99900);
+  assert.equal(pctSplits.find((s) => s.memberId === 'a')?.amountMinor, 59940);
+  assert.equal(pctSplits.find((s) => s.memberId === 'b')?.amountMinor, 39960);
+
+  // Stop-wise spend aggregation
+  const m1 = makeMember('m1', 'Aman', '2026-12-01');
+  const stops = [
+    {
+      id: 'st1',
+      tripId: 't1',
+      orderIndex: 0,
+      name: 'Jaipur',
+      stopType: 'origin' as const,
+      arrivalAt: null,
+      departureAt: null,
+      durationMinutes: null,
+      notes: '',
+      lat: null,
+      lng: null,
+      version: 1,
+    },
+  ];
+  const expenses: Expense[] = [
+    {
+      id: 'e1',
+      tripId: 't1',
+      stopId: 'st1',
+      title: 'Hotel',
+      amountMinor: 50000,
+      category: 'stay',
+      expenseDate: '2026-12-01',
+      paidByMemberId: 'm1',
+      splitType: 'equal',
+      isFixedUpfront: false,
+      adminOverrideApplied: false,
+      notes: '',
+      createdByMemberId: 'm1',
+      createdAt: '',
+      updatedAt: '',
+      version: 1,
+      splits: [{ memberId: 'm1', amountMinor: 50000 }],
+    },
+  ];
+  const analytics = computeTripAnalytics([m1], expenses, [], stops);
+  assert.equal(analytics.stopBreakdown[0].stopName, 'Jaipur');
+  assert.equal(analytics.stopBreakdown[0].amountMinor, 50000);
 });

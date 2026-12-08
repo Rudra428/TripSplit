@@ -229,7 +229,9 @@ export const api = {
       expenseDate: string;
       paidByMemberId: string;
       splitType: SplitType;
+      stopId?: string | null;
       participantMemberIds?: string[];
+      shareSplits?: Array<{ memberId: string; weight: number }>;
       exactSplits?: ExpenseSplit[];
       isFixedUpfront?: boolean;
       adminOverride?: boolean;
@@ -252,7 +254,9 @@ export const api = {
       expenseDate: string;
       paidByMemberId: string;
       splitType: SplitType;
+      stopId?: string | null;
       participantMemberIds?: string[];
+      shareSplits?: Array<{ memberId: string; weight: number }>;
       exactSplits?: ExpenseSplit[];
       isFixedUpfront?: boolean;
       adminOverride?: boolean;

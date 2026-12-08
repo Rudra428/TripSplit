@@ -29,7 +29,7 @@ export const VALID_CATEGORIES: ExpenseCategory[] = [
   'other',
 ];
 
-export const VALID_SPLIT_TYPES: SplitType[] = ['equal', 'exact'];
+export const VALID_SPLIT_TYPES: SplitType[] = ['equal', 'shares', 'exact'];
 
 export const AVATAR_COLORS = [
   '#2563eb', // blue

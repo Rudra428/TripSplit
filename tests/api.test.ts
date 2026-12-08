@@ -157,7 +157,8 @@ test('HTTP API: Full collaborative trip lifecycle, concurrency conflict & CSV ex
   assert.equal(blockedExp.status, 400);
   assert.equal(blockedExp.body.code, 'ELIGIBILITY_VIOLATION');
 
-  // 5. Valid Day 4 expense split between Aman & Neha (odd amount rounding: ₹100.01 = 10001 paise)
+  // 5. Valid Day 4 expense split between Aman & Neha (odd amount rounding: ₹100.01 = 10001 paise) linked to Jaipur stop
+  const jaipurStopId = addedStop.body.snapshot.stops[1].id;
   const validExp = await jsonFetch<{ snapshot: TripSnapshot }>(
     `/api/trips/${tripId}/expenses`,
     {
@@ -166,6 +167,7 @@ test('HTTP API: Full collaborative trip lifecycle, concurrency conflict & CSV ex
         title: 'Day 4 Scooter & Chai',
         amountMinor: 10001,
         category: 'transport',
+        stopId: jaipurStopId,
         expenseDate: '2026-12-04',
         paidByMemberId: amanId,
         splitType: 'equal',
@@ -176,10 +178,39 @@ test('HTTP API: Full collaborative trip lifecycle, concurrency conflict & CSV ex
   );
   assert.equal(validExp.status, 201);
   const exp = validExp.body.snapshot.expenses[0];
+  assert.equal(exp.stopId, jaipurStopId);
   assert.equal(
     exp.splits.reduce((s, x) => s + x.amountMinor, 0),
     10001
   );
+  assert.equal(validExp.body.snapshot.analytics.stopBreakdown[0].stopName, 'Jaipur');
+
+  // 5b. Shares split expense (2:1 ratio on ₹300 = ₹200 / ₹100)
+  const sharesExp = await jsonFetch<{ snapshot: TripSnapshot }>(
+    `/api/trips/${tripId}/expenses`,
+    {
+      method: 'POST',
+      body: JSON.stringify({
+        title: 'Double Room Upgrade',
+        amountMinor: 30000,
+        category: 'stay',
+        stopId: jaipurStopId,
+        expenseDate: '2026-12-04',
+        paidByMemberId: amanId,
+        splitType: 'shares',
+        shareSplits: [
+          { memberId: amanId, weight: 2 },
+          { memberId: nehaId, weight: 1 },
+        ],
+        actorMemberId: amanId,
+      }),
+    }
+  );
+  assert.equal(sharesExp.status, 201);
+  const savedShares = sharesExp.body.snapshot.expenses[1];
+  assert.equal(savedShares.splitType, 'shares');
+  assert.equal(savedShares.splits.find((s) => s.memberId === amanId)?.amountMinor, 20000);
+  assert.equal(savedShares.splits.find((s) => s.memberId === nehaId)?.amountMinor, 10000);
 
   // 6. Concurrent PATCH conflict (409)
   const patch1 = await jsonFetch<{ snapshot: TripSnapshot }>(

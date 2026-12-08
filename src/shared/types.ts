@@ -18,7 +18,7 @@ export type ExpenseCategory =
   | 'shopping'
   | 'other';
 
-export type SplitType = 'equal' | 'exact';
+export type SplitType = 'equal' | 'shares' | 'exact';
 
 export type CurrencyCode =
   | 'INR'
@@ -92,6 +92,7 @@ export interface ExpenseSplit {
 export interface Expense {
   id: string;
   tripId: string;
+  stopId: string | null;
   title: string;
   amountMinor: number;
   category: ExpenseCategory;
@@ -183,6 +184,13 @@ export interface DayBreakdownItem {
   count: number;
 }
 
+export interface StopBreakdownItem {
+  stopId: string | null;
+  stopName: string;
+  amountMinor: number;
+  count: number;
+}
+
 export interface TripAnalytics {
   totalCostMinor: number;
   perPersonAverageMinor: number;
@@ -191,6 +199,7 @@ export interface TripAnalytics {
   settlementTransfers: SettlementTransfer[];
   categoryBreakdown: CategoryBreakdownItem[];
   dayBreakdown: DayBreakdownItem[];
+  stopBreakdown: StopBreakdownItem[];
   rawPairwiseTransferCount: number;
   simplifiedTransferCount: number;
 }

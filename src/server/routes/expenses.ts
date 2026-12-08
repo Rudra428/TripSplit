@@ -52,8 +52,12 @@ function validateExpensePayload(body: Record<string, unknown>) {
     expenseDate,
     paidByMemberId,
     splitType,
+    stopId: typeof body.stopId === 'string' && body.stopId ? body.stopId : null,
     participantMemberIds: Array.isArray(body.participantMemberIds)
       ? (body.participantMemberIds as string[])
+      : undefined,
+    shareSplits: Array.isArray(body.shareSplits)
+      ? (body.shareSplits as Array<{ memberId: string; weight: number }>)
       : undefined,
     exactSplits: Array.isArray(body.exactSplits)
       ? (body.exactSplits as Array<{ memberId: string; amountMinor: number }>)
@@ -162,6 +166,7 @@ expensesRouter.get('/:tripId/export.csv', (req, res, next) => {
     }
 
     const memberMap = new Map(snapshot.members.map((m) => [m.id, m.name]));
+    const stopMap = new Map(snapshot.stops.map((s) => [s.id, s.name]));
     const currency = snapshot.trip.baseCurrency;
 
     const escapeCsv = (val: string) =>
@@ -171,6 +176,7 @@ expensesRouter.get('/:tripId/export.csv', (req, res, next) => {
       'Date',
       'Title',
       'Category',
+      'Stop',
       `Amount (${currency})`,
       'Paid By',
       'Split Type',
@@ -190,6 +196,7 @@ expensesRouter.get('/:tripId/export.csv', (req, res, next) => {
         escapeCsv(e.expenseDate),
         escapeCsv(e.title),
         escapeCsv(e.category),
+        escapeCsv(e.stopId ? (stopMap.get(e.stopId) ?? 'General') : 'General'),
         String(toMajorUnits(e.amountMinor, currency)),
         escapeCsv(memberMap.get(e.paidByMemberId) ?? 'Unknown'),
         escapeCsv(e.splitType),

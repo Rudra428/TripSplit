@@ -98,6 +98,7 @@ export function initializeSchema(db: DatabaseSync): void {
     CREATE TABLE IF NOT EXISTS expenses (
       id TEXT PRIMARY KEY,
       trip_id TEXT NOT NULL REFERENCES trips(id) ON DELETE CASCADE,
+      stop_id TEXT REFERENCES stops(id) ON DELETE SET NULL,
       title TEXT NOT NULL,
       amount_minor INTEGER NOT NULL,
       category TEXT NOT NULL,
@@ -145,6 +146,16 @@ export function initializeSchema(db: DatabaseSync): void {
     CREATE INDEX IF NOT EXISTS idx_expenses_trip ON expenses(trip_id, expense_date);
     CREATE INDEX IF NOT EXISTS idx_activities_trip ON activities(trip_id, created_at);
   `);
+
+  // Safe lightweight migration for existing DBs adding stop_id on expenses
+  const expCols = db.prepare('PRAGMA table_info(expenses)').all() as Array<{
+    name: string;
+  }>;
+  if (!expCols.some((c) => c.name === 'stop_id')) {
+    db.exec(
+      'ALTER TABLE expenses ADD COLUMN stop_id TEXT REFERENCES stops(id) ON DELETE SET NULL'
+    );
+  }
 }
 
 export function runInTransaction<T>(db: DatabaseSync, fn: () => T): T {

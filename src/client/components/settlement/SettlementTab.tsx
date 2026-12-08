@@ -5,6 +5,7 @@ import {
   CheckCircle2,
   Copy,
   Lock,
+  MapPin,
   Printer,
   Sparkles,
 } from 'lucide-react';
@@ -436,6 +437,39 @@ export function SettlementTab({
           )}
         </Card>
       </div>
+
+      {/* Stop-wise Spend Breakdown (when expenses are linked to route stops) */}
+      {analytics.stopBreakdown.some((s) => s.stopId !== null) && (
+        <Card className="p-5 space-y-3">
+          <div>
+            <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
+              <MapPin className="w-4 h-4 text-teal-600" />
+              Spend by Route Stop
+            </h3>
+            <p className="text-xs text-slate-500">
+              How much the group spent at each city or stop along the route
+            </p>
+          </div>
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5">
+            {analytics.stopBreakdown.map((s) => (
+              <div
+                key={s.stopId ?? 'general'}
+                className="p-3 rounded-xl border border-slate-200 bg-slate-50/70"
+              >
+                <div className="text-xs font-semibold text-slate-600 truncate">
+                  {s.stopName}
+                </div>
+                <div className="text-base font-extrabold text-slate-900 mt-1">
+                  {formatMoney(s.amountMinor, currency, { compact: true })}
+                </div>
+                <div className="text-[11px] text-slate-500">
+                  {s.count} {s.count === 1 ? 'expense' : 'expenses'}
+                </div>
+              </div>
+            ))}
+          </div>
+        </Card>
+      )}
 
       {/* Paid vs Consumed Comparison Chart & Detailed Table */}
       <Card className="p-5 space-y-5">

@@ -13,6 +13,7 @@ import {
   Utensils,
 } from 'lucide-react';
 import { api, type StopSuggestion } from '../../api/client.js';
+import { formatMoney } from '../../../shared/currency.js';
 import type {
   RouteLeg,
   RouteStop,
@@ -77,6 +78,11 @@ export function RoutePlannerTab({
   const [showMobileMap, setShowMobileMap] = useState(true);
 
   const legByFromStop = new Map(legs.map((l) => [l.fromStopId, l]));
+  const stopSpendMap = new Map(
+    snapshot.analytics.stopBreakdown
+      .filter((s) => s.stopId !== null)
+      .map((s) => [s.stopId!, s])
+  );
 
   function openAddStopModal(afterStopId: string | null) {
     setEditingStop(null);
@@ -324,6 +330,7 @@ export function RoutePlannerTab({
             {stops.map((stop, idx) => {
               const leg = legByFromStop.get(stop.id);
               const nextStop = stops[idx + 1];
+              const stopSpend = stopSpendMap.get(stop.id);
 
               return (
                 <div key={stop.id} className="space-y-2">
@@ -362,6 +369,15 @@ export function RoutePlannerTab({
                                   ? 'Destination'
                                   : `Stop #${idx}`}
                             </Badge>
+                            {stopSpend && (
+                              <Badge className="bg-teal-50 text-teal-700 border-teal-200">
+                                {formatMoney(stopSpend.amountMinor, trip.baseCurrency, {
+                                  compact: true,
+                                })}{' '}
+                                · {stopSpend.count}{' '}
+                                {stopSpend.count === 1 ? 'expense' : 'expenses'}
+                              </Badge>
+                            )}
                           </div>
 
                           <div className="flex flex-wrap items-center gap-x-4 gap-y-1 mt-1.5 text-xs text-slate-500">

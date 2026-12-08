@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
 import {
   computeEqualSplits,
+  computeShareSplits,
   computeTripAnalytics,
   isMemberEligibleForExpense,
   validateExactSplits,
@@ -289,6 +290,7 @@ export function getTripSnapshotById(
   const expenses: Expense[] = expenseRows.map((r) => ({
     id: String(r.id),
     tripId: String(r.trip_id),
+    stopId: r.stop_id ? String(r.stop_id) : null,
     title: String(r.title),
     amountMinor: Number(r.amount_minor),
     category: String(r.category) as ExpenseCategory,
@@ -334,7 +336,12 @@ export function getTripSnapshotById(
     createdAt: String(r.created_at),
   }));
 
-  const analytics = computeTripAnalytics(members, expenses, settlementPayments);
+  const analytics = computeTripAnalytics(
+    members,
+    expenses,
+    settlementPayments,
+    stops
+  );
 
   return {
     trip,
@@ -996,7 +1003,9 @@ export interface UpsertExpenseInput {
   expenseDate: string;
   paidByMemberId: string;
   splitType: SplitType;
+  stopId?: string | null;
   participantMemberIds?: string[];
+  shareSplits?: Array<{ memberId: string; weight: number }>;
   exactSplits?: ExpenseSplit[];
   isFixedUpfront?: boolean;
   adminOverride?: boolean;
@@ -1025,10 +1034,21 @@ function resolveExpenseSplits(
   const actor = input.actorMemberId ? memberMap.get(input.actorMemberId) : undefined;
   const actorName = actor?.name ?? memberMap.get(input.paidByMemberId)?.name ?? 'Member';
 
+  if (input.stopId) {
+    const validStop = db
+      .prepare('SELECT id FROM stops WHERE id = ? AND trip_id = ?')
+      .get(input.stopId, tripId);
+    if (!validStop) {
+      throw new StoreError('Selected stop does not belong to this trip.', 400);
+    }
+  }
+
   let splits: ExpenseSplit[];
   if (input.splitType === 'equal') {
     const ids = input.participantMemberIds ?? [];
     splits = computeEqualSplits(input.amountMinor, ids);
+  } else if (input.splitType === 'shares') {
+    splits = computeShareSplits(input.amountMinor, input.shareSplits ?? []);
   } else {
     splits = validateExactSplits(input.amountMinor, input.exactSplits ?? []);
   }
@@ -1094,13 +1114,14 @@ export function createExpense(
 
     db.prepare(
       `INSERT INTO expenses (
-        id, trip_id, title, amount_minor, category, expense_date, paid_by_member_id,
+        id, trip_id, stop_id, title, amount_minor, category, expense_date, paid_by_member_id,
         split_type, is_fixed_upfront, admin_override_applied, notes,
         created_by_member_id, created_at, updated_at, version
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`
     ).run(
       expenseId,
       tripId,
+      input.stopId ?? null,
       input.title.trim(),
       input.amountMinor,
       input.category,
@@ -1167,11 +1188,12 @@ export function updateExpense(
     const now = new Date().toISOString();
     db.prepare(
       `UPDATE expenses
-       SET title = ?, amount_minor = ?, category = ?, expense_date = ?,
+       SET stop_id = ?, title = ?, amount_minor = ?, category = ?, expense_date = ?,
            paid_by_member_id = ?, split_type = ?, is_fixed_upfront = ?,
            admin_override_applied = ?, notes = ?, updated_at = ?, version = version + 1
        WHERE id = ? AND trip_id = ?`
     ).run(
+      input.stopId ?? null,
       input.title.trim(),
       input.amountMinor,
       input.category,

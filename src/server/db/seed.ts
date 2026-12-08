@@ -92,10 +92,10 @@ export function ensureDemoTrip(db: DatabaseSync, forceReset = false): string {
 
     const insertExpense = db.prepare(
       `INSERT INTO expenses (
-        id, trip_id, title, amount_minor, category, expense_date, paid_by_member_id,
+        id, trip_id, stop_id, title, amount_minor, category, expense_date, paid_by_member_id,
         split_type, is_fixed_upfront, admin_override_applied, notes,
         created_by_member_id, created_at, updated_at, version
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, 1)`
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, 1)`
     );
     const insertSplit = db.prepare(
       'INSERT INTO expense_splits (expense_id, member_id, amount_minor) VALUES (?, ?, ?)'
@@ -104,7 +104,7 @@ export function ensureDemoTrip(db: DatabaseSync, forceReset = false): string {
     // 1. Fixed upfront hotel booking (₹9,000) shared by Aman, Riya, Karan
     const exp1 = randomUUID();
     insertExpense.run(
-      exp1, tripId, 'Jaipur Heritage Haveli (Upfront)', 900000, 'stay', '2026-12-01',
+      exp1, tripId, jaipurId, 'Jaipur Heritage Haveli (Upfront)', 900000, 'stay', '2026-12-01',
       amanId, 'equal', 1, 'Booked 2 weeks in advance for 2 nights', amanId,
       '2026-12-01T08:15:00.000Z', '2026-12-01T08:15:00.000Z'
     );
@@ -115,7 +115,7 @@ export function ensureDemoTrip(db: DatabaseSync, forceReset = false): string {
     // 2. Shatabdi train tickets (₹3,600) shared by Aman, Riya, Karan
     const exp2 = randomUUID();
     insertExpense.run(
-      exp2, tripId, 'Delhi → Jaipur Train Tickets', 360000, 'transport', '2026-12-01',
+      exp2, tripId, delhiId, 'Delhi → Jaipur Train Tickets', 360000, 'transport', '2026-12-01',
       amanId, 'equal', 1, '3 Chair Car seats via IRCTC', amanId,
       '2026-12-01T08:20:00.000Z', '2026-12-01T08:20:00.000Z'
     );
@@ -126,7 +126,7 @@ export function ensureDemoTrip(db: DatabaseSync, forceReset = false): string {
     // 3. Day 2 dinner (₹2,400) paid by Riya, split equally among Aman, Riya, Karan
     const exp3 = randomUUID();
     insertExpense.run(
-      exp3, tripId, 'Rajasthani Thali Dinner, Jaipur', 240000, 'food', '2026-12-02',
+      exp3, tripId, jaipurId, 'Rajasthani Thali Dinner, Jaipur', 240000, 'food', '2026-12-02',
       riyaId, 'equal', 0, 'Chokhi Dhani traditional dinner', riyaId,
       '2026-12-02T21:10:00.000Z', '2026-12-02T21:10:00.000Z'
     );
@@ -137,7 +137,7 @@ export function ensureDemoTrip(db: DatabaseSync, forceReset = false): string {
     // 4. Day 3 Ajmer cab (₹1,800) paid by Karan, split among Aman, Riya, Karan
     const exp4 = randomUUID();
     insertExpense.run(
-      exp4, tripId, 'Jaipur → Ajmer → Pushkar Cab', 180000, 'transport', '2026-12-03',
+      exp4, tripId, ajmerId, 'Jaipur → Ajmer → Pushkar Cab', 180000, 'transport', '2026-12-03',
       karanId, 'equal', 0, 'Full-day Innova cab', karanId,
       '2026-12-03T18:00:00.000Z', '2026-12-03T18:00:00.000Z'
     );
@@ -148,7 +148,7 @@ export function ensureDemoTrip(db: DatabaseSync, forceReset = false): string {
     // 5. Day 4 scooter rental (₹1,200) paid by Karan, split among ALL FOUR (Neha joined Day 4!)
     const exp5 = randomUUID();
     insertExpense.run(
-      exp5, tripId, 'Pushkar Scooter Rentals', 120000, 'transport', '2026-12-04',
+      exp5, tripId, pushkarId, 'Pushkar Scooter Rentals', 120000, 'transport', '2026-12-04',
       karanId, 'equal', 0, '2 Activas rented for Pushkar hills', karanId,
       '2026-12-04T11:30:00.000Z', '2026-12-04T11:30:00.000Z'
     );
@@ -160,7 +160,7 @@ export function ensureDemoTrip(db: DatabaseSync, forceReset = false): string {
     // 6. Day 4 Sunset cafe paid by Neha (₹1,600) split among all 4
     const exp6 = randomUUID();
     insertExpense.run(
-      exp6, tripId, 'Sunset Cafe & Chai, Pushkar', 160000, 'food', '2026-12-04',
+      exp6, tripId, pushkarId, 'Sunset Cafe & Chai, Pushkar', 160000, 'food', '2026-12-04',
       nehaId, 'equal', 0, 'Rooftop cafe overlooking the ghats', nehaId,
       '2026-12-04T19:30:00.000Z', '2026-12-04T19:30:00.000Z'
     );
@@ -172,12 +172,10 @@ export function ensureDemoTrip(db: DatabaseSync, forceReset = false): string {
     // 7. Day 5 Lake Pichola Boat & City Palace (₹2,001 -> tests exact remainder rounding!)
     const exp7 = randomUUID();
     insertExpense.run(
-      exp7, tripId, 'Lake Pichola Boat & Museum Tickets', 200100, 'activities', '2026-12-05',
+      exp7, tripId, udaipurId, 'Lake Pichola Boat & Museum Tickets', 200100, 'activities', '2026-12-05',
       riyaId, 'equal', 0, 'Sunset cruise + audio guides (tests exact rounding)', riyaId,
       '2026-12-05T17:15:00.000Z', '2026-12-05T17:15:00.000Z'
     );
-    // 200100 / 4 = 50025 each exact! Let's use 200003? No, ₹2,000.00 + ₹1 -> ₹500.25 is clean, or ₹1,000 / 3 = ₹333.34 + ₹333.33 + ₹333.33!
-    // Let's keep 200100 / 4 = 50025 each, or make an exact split for Udaipur Shopping!
     insertSplit.run(exp7, amanId, 50025);
     insertSplit.run(exp7, riyaId, 50025);
     insertSplit.run(exp7, karanId, 50025);
@@ -186,7 +184,7 @@ export function ensureDemoTrip(db: DatabaseSync, forceReset = false): string {
     // 8. Day 5 Exact split example: Hathi Pol Handicrafts (₹1,950)
     const exp8 = randomUUID();
     insertExpense.run(
-      exp8, tripId, 'Hathi Pol Souvenirs & Pottery', 195000, 'shopping', '2026-12-05',
+      exp8, tripId, udaipurId, 'Hathi Pol Souvenirs & Pottery', 195000, 'shopping', '2026-12-05',
       amanId, 'exact', 0, 'Exact custom amounts per person (Riya & Neha only)', amanId,
       '2026-12-05T19:45:00.000Z', '2026-12-05T19:45:00.000Z'
     );

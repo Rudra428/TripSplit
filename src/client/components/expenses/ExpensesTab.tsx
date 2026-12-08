@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import {
   Download,
   Edit3,
+  MapPin,
   Plus,
   Receipt,
   Search,
@@ -47,6 +48,10 @@ export function ExpensesTab({
   const memberMap = useMemo(
     () => new Map(members.map((m) => [m.id, m])),
     [members]
+  );
+  const stopMap = useMemo(
+    () => new Map(snapshot.stops.map((s) => [s.id, s])),
+    [snapshot.stops]
   );
 
   const filteredExpenses = useMemo(() => {
@@ -214,6 +219,7 @@ export function ExpensesTab({
           {filteredExpenses.map((exp) => {
             const payer = memberMap.get(exp.paidByMemberId);
             const catMeta = EXPENSE_CATEGORIES[exp.category];
+            const linkedStop = exp.stopId ? stopMap.get(exp.stopId) : undefined;
             return (
               <Card
                 key={exp.id}
@@ -228,9 +234,20 @@ export function ExpensesTab({
                       <Badge className={catMeta.badgeClass}>
                         {catMeta.label}
                       </Badge>
+                      {linkedStop && (
+                        <Badge className="bg-teal-50 text-teal-700 border-teal-200">
+                          <MapPin className="w-3 h-3" />
+                          {linkedStop.name}
+                        </Badge>
+                      )}
                       {exp.isFixedUpfront && (
                         <Badge className="bg-slate-100 text-slate-700 border-slate-200">
                           Fixed Upfront
+                        </Badge>
+                      )}
+                      {exp.splitType === 'shares' && (
+                        <Badge className="bg-indigo-50 text-indigo-700 border-indigo-200">
+                          Shares Split
                         </Badge>
                       )}
                       {exp.splitType === 'exact' && (

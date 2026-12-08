@@ -42,7 +42,8 @@ Group trips rarely follow a simple A-to-B itinerary with the same people on ever
 
 3. **Expense Tracking & Live Balances**
    - Categories: `stay`, `food`, `transport`, `activities`, `shopping`, `other`.
-   - Split types: **Equal split** (with deterministic exact minor-unit rounding) and **Exact amounts**.
+   - Split types: **Equal split** (with deterministic exact minor-unit rounding), **Shares / Percentage split** (Hamilton largest-remainder rounding), and **Exact amounts**.
+   - Optional **Route Stop linking** (displays per-stop spend right on route cards and in final analytics).
    - Upfront / fixed-cost support (hotels, rentals, train tickets).
    - Live running net balance strip showing who is owed and who owes at any moment.
 

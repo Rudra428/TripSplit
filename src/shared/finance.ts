@@ -5,8 +5,10 @@ import type {
   ExpenseCategory,
   ExpenseSplit,
   MemberBalance,
+  RouteStop,
   SettlementPaymentRecord,
   SettlementTransfer,
+  StopBreakdownItem,
   TripAnalytics,
   TripMember,
 } from './types.js';
@@ -115,6 +117,68 @@ export function computeEqualSplits(
   return uniqueIds.map((id) => ({
     memberId: id,
     amountMinor: shareMap.get(id) ?? 0,
+  }));
+}
+
+/**
+ * Proportional split by positive weights (supports both Shares e.g. 2x/1x and Percentages e.g. 60/40)
+ * using Hamilton's largest-remainder method in integer minor units.
+ * Guarantees that the sum of returned split amounts equals `amountMinor` strictly.
+ */
+export function computeShareSplits(
+  amountMinor: number,
+  participantShares: Array<{ memberId: string; weight: number }>
+): ExpenseSplit[] {
+  if (!Number.isInteger(amountMinor) || amountMinor <= 0) {
+    throw new Error('Expense amount must be a positive integer in minor units.');
+  }
+  const seen = new Set<string>();
+  const valid: Array<{ memberId: string; weight: number }> = [];
+  for (const item of participantShares) {
+    if (seen.has(item.memberId)) {
+      throw new Error('Duplicate member in share splits.');
+    }
+    seen.add(item.memberId);
+    if (!Number.isFinite(item.weight) || item.weight < 0) {
+      throw new Error('Share weights must be non-negative numbers.');
+    }
+    if (item.weight > 0) {
+      valid.push(item);
+    }
+  }
+
+  if (valid.length === 0) {
+    throw new Error('At least one participant with a positive share is required.');
+  }
+
+  const totalWeight = valid.reduce((sum, item) => sum + item.weight, 0);
+  if (totalWeight <= 0) {
+    throw new Error('Total share weight must be greater than zero.');
+  }
+
+  const allocations = valid.map((item) => {
+    const exact = (amountMinor * item.weight) / totalWeight;
+    const base = Math.floor(exact);
+    return {
+      memberId: item.memberId,
+      base,
+      frac: exact - base,
+    };
+  });
+
+  const allocatedSum = allocations.reduce((sum, a) => sum + a.base, 0);
+  const remainder = amountMinor - allocatedSum;
+
+  const rankedForRemainder = [...allocations].sort(
+    (a, b) => b.frac - a.frac || a.memberId.localeCompare(b.memberId)
+  );
+  const bonusSet = new Set(
+    rankedForRemainder.slice(0, remainder).map((a) => a.memberId)
+  );
+
+  return allocations.map((a) => ({
+    memberId: a.memberId,
+    amountMinor: a.base + (bonusSet.has(a.memberId) ? 1 : 0),
   }));
 }
 
@@ -318,7 +382,8 @@ export function simplifyDebts(
 export function computeTripAnalytics(
   members: TripMember[],
   expenses: Expense[],
-  recordedPayments: SettlementPaymentRecord[] = []
+  recordedPayments: SettlementPaymentRecord[] = [],
+  stops: RouteStop[] = []
 ): TripAnalytics {
   const totalCostMinor = expenses.reduce((sum, e) => sum + e.amountMinor, 0);
   const memberBalances = computeMemberBalances(members, expenses);
@@ -378,6 +443,28 @@ export function computeTripAnalytics(
   const participantCount = Math.max(members.length, 1);
   const perPersonAverageMinor = Math.round(totalCostMinor / participantCount);
 
+  // Stop-wise spend breakdown
+  const stopNameMap = new Map(stops.map((s) => [s.id, s.name]));
+  const stopAgg = new Map<string, { stopId: string | null; stopName: string; amountMinor: number; count: number }>();
+  for (const e of expenses) {
+    const key = e.stopId && stopNameMap.has(e.stopId) ? e.stopId : '__general__';
+    const label = key === '__general__' ? 'General / Transit' : stopNameMap.get(key)!;
+    const prev = stopAgg.get(key) ?? {
+      stopId: key === '__general__' ? null : key,
+      stopName: label,
+      amountMinor: 0,
+      count: 0,
+    };
+    stopAgg.set(key, {
+      ...prev,
+      amountMinor: prev.amountMinor + e.amountMinor,
+      count: prev.count + 1,
+    });
+  }
+  const stopBreakdown: StopBreakdownItem[] = Array.from(stopAgg.values()).sort(
+    (a, b) => b.amountMinor - a.amountMinor
+  );
+
   return {
     totalCostMinor,
     perPersonAverageMinor,
@@ -386,6 +473,7 @@ export function computeTripAnalytics(
     settlementTransfers,
     categoryBreakdown,
     dayBreakdown,
+    stopBreakdown,
     rawPairwiseTransferCount: countRawPairwiseDebts(expenses),
     simplifiedTransferCount: settlementTransfers.length,
   };
