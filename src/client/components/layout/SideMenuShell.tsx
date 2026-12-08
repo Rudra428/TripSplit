@@ -189,7 +189,7 @@ export function SideMenuShell({
   return (
     <div className="min-h-screen bg-slate-50 flex flex-col lg:flex-row">
       {/* Desktop Persistent Sidebar */}
-      <aside className="hidden lg:block w-64 shrink-0 bg-white border-r border-slate-200/80 sticky top-0 h-screen">
+      <aside className="hidden lg:block w-[272px] shrink-0 bg-white border-r border-slate-200/80 sticky top-0 h-screen">
         {sidebarContent}
       </aside>
 

@@ -20,6 +20,10 @@ Group trips rarely follow a simple A-to-B itinerary with the same people on ever
 
 ## Screenshots
 
+### Desktop Route & Interactive Map
+![Desktop Route & Map](docs/screenshots/route-map-desktop.png)
+
+### Mobile Experience
 | Mobile Side Menu & Portal | Expenses & Live Splits | Minimised Settlement & Charts |
 | :---: | :---: | :---: |
 | ![Side Menu](docs/screenshots/side-menu-mobile.png) | ![Expenses](docs/screenshots/expenses-mobile.png) | ![Settlement](docs/screenshots/settlement-mobile.png) |
